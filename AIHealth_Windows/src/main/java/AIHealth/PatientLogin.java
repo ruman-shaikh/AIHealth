@@ -113,29 +113,18 @@ public class PatientLogin extends javax.swing.JFrame {
     }//GEN-LAST:event_UsrLogFldActionPerformed
 
     private void LogButActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_LogButActionPerformed
-        String UsrName = UsrLogFld.getText();
-        String Pwd = PwdLogFld.getText();
-        JDBC t1 = new JDBC();
-        if (UsrName.isEmpty() == true || Pwd.isEmpty() == true){
-            JOptionPane.showMessageDialog(this, "No Data Entered");
-            System.out.println("No Data Entered");
+        String username = UsrLogFld.getText().trim();
+        String password = new String(PwdLogFld.getPassword());
+        PwdLogFld.setText("");
+        if (username.isEmpty() || password.isEmpty()) {
+            JOptionPane.showMessageDialog(this, "Enter your username and password.");
+            return;
         }
-        else{
-            if (t1.PatientDBConnect(UsrName, Pwd) == 1) {
-                System.out.println("Correct");
-                Patient p = new Patient(UsrName);
-                PatientPortal dp1 = new PatientPortal(p);
-                dp1.PatientPortalMain(p);
-                this.setVisible(false);
-            }
-            else if (t1.PatientDBConnect(UsrName, Pwd) == 0){
-                JOptionPane.showMessageDialog(this, "Incorrect credentials");
-                System.out.println("Incorrect");
-            }
-            else 
-                System.out.println("ERROR");
-        }
-        //System.out.println(UsrName);
+        String url = System.getenv().getOrDefault("AIHEALTH_URL", "http://127.0.0.1:5000");
+        Requests.run(this, LogBut, () -> HealthApi.login(url, "patient", username, password), api -> {
+            dispose();
+            new PatientPortal(api).setVisible(true);
+        });
     }//GEN-LAST:event_LogButActionPerformed
 
     private void BackButtonActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_BackButtonActionPerformed

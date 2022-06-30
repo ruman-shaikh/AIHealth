@@ -2,10 +2,21 @@ package AIHealth;
 
 public class DoctorPortal extends javax.swing.JFrame {
     
-    Doctor doctor;
-    public DoctorPortal(Doctor d) {
+    private final HealthApi api;
+    private final HealthApi.Profile doctor;
+    private final Analysis analysis;
+
+    public DoctorPortal(HealthApi api) {
+        this.api = api;
+        doctor = api.profile;
         initComponents();
-        doctor = d;
+        analysis = new Analysis(this, api);
+        jTabbedPane1.setComponentAt(2, analysis);
+        setTitle("AIHealth | " + api.profile.name());
+        setSize(Math.max(650, getWidth()), Math.max(520, getHeight()));
+        setLocationRelativeTo(null);
+        SDButActionPerformed(null);
+        javax.swing.SwingUtilities.invokeLater(() -> ListBut.doClick(0));
     }
 
     @SuppressWarnings("unchecked")
@@ -288,22 +299,20 @@ public class DoctorPortal extends javax.swing.JFrame {
     }// </editor-fold>//GEN-END:initComponents
 
     private void ListButActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_ListButActionPerformed
-        PTable.clearSelection();
-        String[][] patDetails;
-        patDetails = doctor.PatientList();
-        for(int k=0;k<patDetails.length;k++) {
-            for(int i=0;i<5;i++) {
-                PTable.setValueAt(patDetails[k][i], k, i);
-            }
-        }
+        Requests.run(this, ListBut, api::patients, rows -> {
+            javax.swing.table.DefaultTableModel model =
+                (javax.swing.table.DefaultTableModel) PTable.getModel();
+            model.setRowCount(0);
+            for (HealthApi.Profile p : rows)
+                model.addRow(new Object[]{p.lname, p.fname, p.age, p.ph_no, p.address});
+            analysis.setPatients(rows);
+        });
     }//GEN-LAST:event_ListButActionPerformed
 
     private void SDButActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_SDButActionPerformed
-        doctor.getInfo();
-        doctor.displayData();
         LNFeild.setText(doctor.lname);
         FNField.setText(doctor.fname);
-        AField.setText(doctor.age);
+        AField.setText(String.valueOf(doctor.age));
         SField.setText(doctor.specialization);
         PNField.setText(doctor.ph_no);
         AdField.setText(doctor.address);
@@ -319,39 +328,8 @@ public class DoctorPortal extends javax.swing.JFrame {
     }//GEN-LAST:event_LNFeildActionPerformed
 
     private void LogoutButtonActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_LogoutButtonActionPerformed
-        this.setVisible(false);
-        InitialFrame if4 = new InitialFrame();
-        if4.selectLogin();
+        Requests.logout(this, LogoutButton, api);
     }//GEN-LAST:event_LogoutButtonActionPerformed
-
-    public void DoctorPortalMain(Doctor d) {
-        //UsrName = UN;
-        //System.out.println(UsrName);
-        try {
-            for (javax.swing.UIManager.LookAndFeelInfo info : javax.swing.UIManager.getInstalledLookAndFeels()) {
-                if ("Nimbus".equals(info.getName())) {
-                    javax.swing.UIManager.setLookAndFeel(info.getClassName());
-                    break;
-                }
-            }
-        } catch (ClassNotFoundException ex) {
-            java.util.logging.Logger.getLogger(DoctorPortal.class.getName()).log(java.util.logging.Level.SEVERE, null, ex);
-        } catch (InstantiationException ex) {
-            java.util.logging.Logger.getLogger(DoctorPortal.class.getName()).log(java.util.logging.Level.SEVERE, null, ex);
-        } catch (IllegalAccessException ex) {
-            java.util.logging.Logger.getLogger(DoctorPortal.class.getName()).log(java.util.logging.Level.SEVERE, null, ex);
-        } catch (javax.swing.UnsupportedLookAndFeelException ex) {
-            java.util.logging.Logger.getLogger(DoctorPortal.class.getName()).log(java.util.logging.Level.SEVERE, null, ex);
-        }
-        //</editor-fold>
-
-        /* Create and display the form */
-        java.awt.EventQueue.invokeLater(new Runnable() {
-            public void run() {
-                new DoctorPortal(d).setVisible(true);
-            }
-        });
-    }
 
     // Variables declaration - do not modify//GEN-BEGIN:variables
     private javax.swing.JTextField AField;

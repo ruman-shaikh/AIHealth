@@ -4,6 +4,10 @@ public class InitialFrame extends javax.swing.JFrame {
 
     public InitialFrame() {
         initComponents();
+        // Local demo accounts are provisioned by the server.
+        DBut1.setVisible(false);
+        PBut1.setVisible(false);
+        LogLab1.setVisible(false);
     }
 
     @SuppressWarnings("unchecked")

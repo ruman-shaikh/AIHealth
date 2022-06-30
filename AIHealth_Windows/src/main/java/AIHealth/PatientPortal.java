@@ -1,15 +1,23 @@
 package AIHealth;
-import java.io.*;
-import javax.swing.JOptionPane;
 
 public class PatientPortal extends javax.swing.JFrame {
     
-    Patient patient;
-    public PatientPortal(Patient p) {
+    private final HealthApi api;
+    private final HealthApi.Profile patient;
+    private final Analysis analysis;
+
+    public PatientPortal(HealthApi api) {
+        this.api = api;
+        patient = api.profile;
         initComponents();
-        patient=p;
-        
+        analysis = new Analysis(this, api);
+        jTabbedPane1.setComponentAt(2, analysis);
+        setTitle("AIHealth | " + api.profile.name());
+        setSize(Math.max(650, getWidth()), Math.max(520, getHeight()));
+        setLocationRelativeTo(null);
+        SDButActionPerformed(null);
     }
+
     @SuppressWarnings("unchecked")
     // <editor-fold defaultstate="collapsed" desc="Generated Code">//GEN-BEGIN:initComponents
     private void initComponents() {
@@ -153,7 +161,7 @@ public class PatientPortal extends javax.swing.JFrame {
             }
         });
 
-        DisplayBut.setText("Show Medica Data");
+        DisplayBut.setText("Show Medical Data");
         DisplayBut.addActionListener(new java.awt.event.ActionListener() {
             public void actionPerformed(java.awt.event.ActionEvent evt) {
                 DisplayButActionPerformed(evt);
@@ -315,11 +323,9 @@ public class PatientPortal extends javax.swing.JFrame {
     }// </editor-fold>//GEN-END:initComponents
 
     private void SDButActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_SDButActionPerformed
-        patient.getInfo();
-        patient.displayData();
         LNFeild.setText(patient.lname);
         FNField.setText(patient.fname);
-        AField.setText(patient.age);
+        AField.setText(String.valueOf(patient.age));
         PNField.setText(patient.ph_no);
         AdField.setText(patient.address);
     }//GEN-LAST:event_SDButActionPerformed
@@ -333,83 +339,16 @@ public class PatientPortal extends javax.swing.JFrame {
     }//GEN-LAST:event_SDBut1ActionPerformed
 
     private void DisplayButActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_DisplayButActionPerformed
-        DataDisplay.setText(null);
-        patient.getMedData();
-        for(int i=0;i<23;i++){
-            for(int k=0;k<2;k++){
-                //System.out.print(MedData[i][k]);
-                //System.out.print(" ");
-                DataDisplay.append(patient.MedData[i][k]);
-                DataDisplay.append(" ");
-            }
-            DataDisplay.append("\n");
-        }
+        Requests.run(this, DisplayBut, () -> api.measurements(patient.username), DataDisplay::setText);
     }//GEN-LAST:event_DisplayButActionPerformed
 
-    public String inputStr(String[][] inputStr ){
-	String inCmd = new String();
-	for (int i=0;i<23 ;i++ ) {
-		inCmd += inputStr[i][1] + " ";
-	}
-	System.out.println(inCmd);
-	return inCmd;
-    }
-    
     private void CKDButActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_CKDButActionPerformed
-        String inCmd = new String();
-        patient.getMedData();
-        inCmd = inputStr(patient.MedData);
-        try{
-            ProcessBuilder pb = new ProcessBuilder("python","D:/Projects/Ongoing_Projects/AIHeath/jython2/t2.py", inCmd);
-            Process p = pb.start();
-            BufferedReader in = new BufferedReader(new InputStreamReader(p.getInputStream()));
-            int ret = new Integer(in.readLine()).intValue();
-            System.out.println("value is : "+ret);
-            if(ret == 1)
-                JOptionPane.showMessageDialog(this, "The MODEL used is Random Forest which was trained on 400 instances with 96.2 ACCURACY.\nThe system is suggesting that you hvae chronic kidney disease.\nYou probably should go and see a doctor.");
-            else
-                JOptionPane.showMessageDialog(this, "The MODEL used is Random Forest which was trained on 400 instances with 96.2 ACCURACY.\nThe system is suggesting that you do not hvae chronic kidney disease\nBut, you should go and see a doctor, if you are not feeling well.");
-            }
-	catch(Exception e){
-            System.out.println(e);
-	}
+        jTabbedPane1.setSelectedComponent(analysis);
     }//GEN-LAST:event_CKDButActionPerformed
 
     private void LogoutButtonActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_LogoutButtonActionPerformed
-        this.setVisible(false);
-        InitialFrame if5 = new InitialFrame();
-        if5.selectLogin();
+        Requests.logout(this, LogoutButton, api);
     }//GEN-LAST:event_LogoutButtonActionPerformed
-
-    public void PatientPortalMain(Patient p) {
-        //UsrName = UN;
-        //System.out.println(UsrName);
-        try {
-            for (javax.swing.UIManager.LookAndFeelInfo info : javax.swing.UIManager.getInstalledLookAndFeels()) {
-                if ("Nimbus".equals(info.getName())) {
-                    javax.swing.UIManager.setLookAndFeel(info.getClassName());
-                    break;
-                }
-            }
-        } catch (ClassNotFoundException ex) {
-            java.util.logging.Logger.getLogger(PatientPortal.class.getName()).log(java.util.logging.Level.SEVERE, null, ex);
-        } catch (InstantiationException ex) {
-            java.util.logging.Logger.getLogger(PatientPortal.class.getName()).log(java.util.logging.Level.SEVERE, null, ex);
-        } catch (IllegalAccessException ex) {
-            java.util.logging.Logger.getLogger(PatientPortal.class.getName()).log(java.util.logging.Level.SEVERE, null, ex);
-        } catch (javax.swing.UnsupportedLookAndFeelException ex) {
-            java.util.logging.Logger.getLogger(PatientPortal.class.getName()).log(java.util.logging.Level.SEVERE, null, ex);
-        }
-        //</editor-fold>
-        //</editor-fold>
-
-        /* Create and display the form */
-        java.awt.EventQueue.invokeLater(new Runnable() {
-            public void run() {
-                new PatientPortal(p).setVisible(true);
-            }
-        });
-    }
 
     // Variables declaration - do not modify//GEN-BEGIN:variables
     private javax.swing.JTextField AField;
