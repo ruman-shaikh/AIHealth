@@ -1,8 +1,10 @@
-# AIHealth
+# AIHealth for Windows
+
+This branch preserves the Java Swing desktop client and its matching Flask server. The [web application](https://github.com/ruman-shaikh/AIHealth/tree/master) is maintained on master.
 
 A Windows desktop and Python server for exploring structured health records with machine learning. A doctor can review assigned patients. A patient can see their own measurements. Both can compare two classifiers for each of four conditions.
 
-This is an educational reconstruction of the project's June 2022 design. The example accounts are synthetic. The models classify patterns in historical datasets and have no clinical validation. Never use this demo with real patient data or for care decisions.
+The example accounts are synthetic. The models classify patterns in historical datasets and have no clinical validation. Never use this demo with real patient data or for care decisions.
 
 | Component | Purpose |
 | --- | --- |
