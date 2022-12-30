@@ -1,58 +1,40 @@
 # AIHealth
 
-A Windows desktop and Python server for exploring structured health records with machine learning. A doctor can review assigned patients. A patient can see their own measurements. Both can compare two classifiers for each of four conditions.
+AIHealth is a web application for exploring clinical records, appointments and follow-up work. A clinician can find a patient, review measurement trends, book a visit and track a task through completion. A patient can review their own record and schedule.
 
-This is an educational reconstruction of the project's June 2022 design. The example accounts are synthetic. The models classify patterns in historical datasets and have no clinical validation. Never use this demo with real patient data or for care decisions.
+**Use synthetic data only.** This educational application has no live EHR connection. Its disease classifiers are research examples and cannot diagnose a patient or guide treatment.
 
-| Component | Purpose |
-| --- | --- |
-| [Windows app](AIHealth_Windows/README.md) | Java Swing login, profiles, patient list, measurements and analysis |
-| [Server](DBServer/hello_name.py) | Flask JSON API, session checks and access to the local SQLite demo |
-| [Model guide](DBServer/DATA.md) | Kidney, heart, liver and diabetes features, data sources and evaluation |
-| [Android archive](https://github.com/ruman-shaikh/AIHealth/tree/android-app) | Historical Android app, last maintained June 2, 2021 |
+## Run the clinic locally
 
-## Run locally
-
-Use Python 3.10+ in a virtual environment. From the repository root, install the dependencies, download the public training datasets and initialize the demo once.
+Install Docker with Compose v2. From the repository root, copy the example settings and set a private database password before starting the stack.
 
 ```sh
-python -m venv .venv
-# On Windows PowerShell use .venv\Scripts\Activate.ps1
-# On Linux or macOS use source .venv/bin/activate
-python -m pip install -r DBServer/requirements.txt
-python DBServer/download_data.py
-python DBServer/hello_name.py --init
-python DBServer/hello_name.py
+cp .env.example .env
+# Edit POSTGRES_PASSWORD in .env before starting the services.
+docker compose up --build -d
 ```
 
-Choose a disposable demo password at the prompt. Start the [desktop client](AIHealth_Windows/README.md) in another terminal. The server trains eight classifiers on startup and listens at http://127.0.0.1:5000. Subsequent runs need only the last command. This creates a new SQLite database and leaves older MySQL installations untouched.
+Choose a private database password in `.env` before the first startup. Open [localhost:3000](http://localhost:3000). The first build downloads three public UCI datasets and trains the models for validation. The model service fits its pipelines on startup.
 
-| Account | Role | Try this |
-| --- | --- | --- |
-| doctor | Doctor | Open Patient List and compare models for the assigned patient. |
-| patient | Patient | View the complete example record and run all four tasks. |
-| other | Patient | Open analysis to see which inputs are missing. This account is outside the doctor's assignment. |
+The sample configuration enables password-free demo accounts and publishes only the web port on loopback. Choose **Clinician** for the clinic workspace, or **Patient** for an individual record. The incomplete patient example shows how the app responds to missing lab results. To require passwords, set `DEMO_MODE=false` and provide different values for `DOCTOR_PASSWORD` and `PATIENT_PASSWORD` before starting the stack.
 
-## Verify
+Run `docker compose down` to stop the services. The database volume retains appointments, tasks and history. Seed dates are relative to the first database startup. All appointment times use UTC.
 
-```sh
-python -m unittest discover -s DBServer -v
-python DBServer/MLServer.py
-```
+## Try a workflow
 
-The test suite uses a temporary database. The second command reports balanced accuracy and confusion matrices for a fixed holdout. Training datasets are separate from the app's synthetic records.
+- Use **Ctrl K** or **Cmd K** to find Olivia Bennett. Select a measurement to inspect its history.
+- Book a visit, check in the patient from Schedule and complete the visit. Create a task from the record and close it from Worklist. The timeline records both changes.
+- In **Analysis**, compare model outputs for a condition. Open **Models** for the sample counts and balanced accuracy on held-out records.
 
-## Server contract
+[Follow-up walkthrough](examples/follow-up.md) · [Architecture and development](docs/development.md) · [Datasets and limitations](models/DATA.md)
 
-Send JSON to POST requests. After login send the returned token in the Authorization header as a Bearer token. Sessions expire after 30 minutes or a server restart.
+## Components
 
-| Method and path | Request or result |
+| Directory | Responsibility |
 | --- | --- |
-| POST /api/login | Supply username, password and role (doctor or patient). Returns token and profile. |
-| GET /api/patients | Returns the doctor's assigned patient profiles. |
-| POST /api/measurements | Supply username. Returns authorized structured values. |
-| GET /api/models | Lists features, holdout counts, scores and confusion matrices. |
-| POST /api/predictions/{task} | Supply username. Choose ckd, heart, liver or diabetes. Returns predictions or missing fields. |
-| POST /api/logout | Revokes the current token. |
+| [frontend](frontend) | React and TypeScript, Material UI dialogs, Redux Toolkit, React Query, Axios, React Router, AG Grid and Recharts |
+| [backend](backend) | Express API, scoped access, sessions, patient records and workflow updates |
+| [database](database) | PostgreSQL schema and synthetic clinic data |
+| [models](models) | Internal Python service for kidney, heart, liver and diabetes classification |
 
-The development server is for one local process. There is no live EHR connection. See [legacy notes](DBServer/legacy/README.md) for the original research files.
+The [Windows archive](https://github.com/ruman-shaikh/AIHealth/tree/windows-app) includes the Swing application and its matching Flask server. The [Android archive](https://github.com/ruman-shaikh/AIHealth/tree/android-app) contains the original mobile client.

@@ -4,5 +4,10 @@ __pycache__/
 *.py[cod]
 *.sqlite3*
 .venv/
-DBServer/data/*.csv
-!DBServer/data/kidney_disease.csv
+models/data/*.csv
+!models/data/kidney_disease.csv
+node_modules/
+dist/
+.env
+coverage/
+*.tsbuildinfo

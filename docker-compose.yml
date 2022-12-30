@@ -1,0 +1,43 @@
+services:
+  db:
+    build: ./database
+    environment:
+      POSTGRES_DB: aihealth
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    volumes:
+      - clinic:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d aihealth"]
+      interval: 3s
+      timeout: 4s
+      retries: 15
+  models:
+    build: ./models
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5050/health')"]
+      interval: 10s
+      timeout: 4s
+      retries: 10
+  api:
+    build: ./backend
+    environment:
+      PGHOST: db
+      PGDATABASE: aihealth
+      PGUSER: postgres
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      ML_URL: http://models:5050
+      DEMO_MODE: ${DEMO_MODE:-false}
+      DOCTOR_PASSWORD: ${DOCTOR_PASSWORD:-}
+      PATIENT_PASSWORD: ${PATIENT_PASSWORD:-}
+      SECURE_COOKIE: ${SECURE_COOKIE:-false}
+    depends_on:
+      db:
+        condition: service_healthy
+      models:
+        condition: service_healthy
+  web:
+    build: ./frontend
+    ports: ["127.0.0.1:${WEB_PORT:-3000}:80"]
+    depends_on: [api]
+volumes:
+  clinic:
