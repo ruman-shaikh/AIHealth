@@ -155,10 +155,10 @@ function Labs({ data }: { data: RecordData }) {
 }
 export function RecordView() {
   const params = useParams(),
-    { doctor, person, user, visits, tasks } = clinicalData();
+    { doctor, person, user, visits, tasks, hospital } = clinicalData();
   const id = params.id || user.patient || '';
   const patient = person(id);
-  const [tab, setTab] = useState('Measurements');
+  const [tab, setTab] = useState(hospital ? 'Chart' : 'Measurements');
   const data = useQuery(['record', id], () => get<RecordData>('/records/' + id), {
     enabled: !!patient,
   });
@@ -190,10 +190,11 @@ export function RecordView() {
         <div className="grow">
           <h1>{patient.name}</h1>
           <p>
-            {patient.id} · {patient.age} years · {patient.sex} · {patient.phone}
+            {patient.id} · {patient.deceased ? 'Deceased · ' : ''}
+            {patient.age ?? 'Unknown'} years · {patient.sex} · {patient.phone}
           </p>
         </div>
-        {doctor && (
+        {doctor && !patient.deceased && (
           <div className="actions">
             <AddVisit id={id} />
             <AddTask id={id} />
@@ -202,7 +203,10 @@ export function RecordView() {
       </section>
       <section className="card">
         <div className="tabs">
-          {['Measurements', 'Timeline', 'Analysis', ...(doctor ? ['Tasks'] : [])].map((t) => (
+          {(hospital
+            ? ['Chart', 'Tasks']
+            : ['Measurements', 'Timeline', 'Analysis', ...(doctor ? ['Tasks'] : [])]
+          ).map((t) => (
             <button key={t} className={t === tab ? 'selected' : ''} onClick={() => setTab(t)}>
               {t}
             </button>
@@ -212,6 +216,8 @@ export function RecordView() {
           <Alert severity="error">Could not load patient record.</Alert>
         ) : !data.data ? (
           <Empty>Opening record…</Empty>
+        ) : tab === 'Chart' ? (
+          <Chart key={id} events={data.data.events} />
         ) : tab === 'Measurements' ? (
           <Labs data={data.data} />
         ) : tab === 'Timeline' ? (
@@ -273,5 +279,71 @@ export function Models() {
         </div>
       )}
     </>
+  );
+}
+
+function Chart({ events }: { events: RecordData['events'] }) {
+  const [kind, setKind] = useState('');
+  const [query, setQuery] = useState('');
+  const labels: Record<string, string> = {
+    Encounter: 'Encounters',
+    Condition: 'Diagnoses',
+    Observation: 'Results',
+    MedicationRequest: 'Medications',
+    Procedure: 'Procedures',
+    Claim: 'Claims',
+    Immunization: 'Immunizations',
+  };
+  const visible = events.filter(
+    (e) =>
+      (!kind || kind === e.category) &&
+      e.summary.toLowerCase().includes(query.trim().toLowerCase()),
+  );
+  return (
+    <div className="pad">
+      <div className="fields">
+        <label>
+          Record type
+          <select value={kind} onChange={(e) => setKind(e.target.value)}>
+            <option value="">All records ({events.length})</option>
+            {Object.entries(labels).map(([code, label]) => (
+              <option key={code} value={code}>
+                {label} ({events.filter((e) => e.category === code).length})
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          Search chart
+          <input
+            type="search"
+            placeholder="Find a result or diagnosis"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+        </label>
+      </div>
+      <p>Medplum · FHIR R4 · {visible.length} matching entries</p>
+      {!visible.length && <Empty>No matching chart entries.</Empty>}
+      {visible.map((e) => (
+        <div className="event" key={e.id}>
+          <CalendarDays />
+          <div>
+            {e.summary.length > 200 ? (
+              <details>
+                <summary>{e.summary.split(' · ')[0].slice(0, 140)}…</summary>
+                {e.summary}
+              </details>
+            ) : (
+              e.summary
+            )}
+            <small>
+              {labels[e.category!] || e.category} ·{' '}
+              {e.recorded.replace('T', ' ') || 'Date unavailable'}
+            </small>
+          </div>
+        </div>
+      ))}
+    </div>
   );
 }

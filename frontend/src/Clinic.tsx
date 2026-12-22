@@ -101,7 +101,7 @@ function Chart() {
   );
 }
 export function Overview() {
-  const { today, tasks, patients, visits } = clinicalData();
+  const { today, tasks, patients, visits, hospital } = clinicalData();
   const active = tasks.filter((t) => !t.completed);
   const todayVisits = visits.filter((v) => v.date === today && v.status !== 'Cancelled');
   const done = todayVisits.filter((v) => v.status === 'Completed').length;
@@ -109,7 +109,7 @@ export function Overview() {
     {
       label: 'Patients',
       value: patients.length,
-      hint: 'Assigned to you',
+      hint: hospital ? 'Synthetic FHIR records' : 'Assigned to you',
       icon: Users,
       path: '/patients',
     },
@@ -138,7 +138,7 @@ export function Overview() {
   return (
     <>
       <Title
-        text="Clinic overview"
+        text={hospital ? 'Hospital overview' : 'Clinic overview'}
         sub={format(today, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })}
       >
         <AddVisit />

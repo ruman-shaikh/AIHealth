@@ -2,6 +2,8 @@
 
 ## Request flow
 
+The [hospital workspace](../examples/hospital) uses the same session and frontend but routes clinical operations to local Medplum. The account model, SQL data and inference endpoints described below apply to the clinic example.
+
 The browser connects to nginx. The web server serves the single-page application and proxies same-origin requests under /api to Express. Only Express can access the interactive user sessions. PostgreSQL holds patient assignments, appointments, observations, tasks and timeline events. The Python model service receives structured measurements for individual inference requests and does not store them.
 
 A session expires after 30 minutes. The browser holds an HTTP-only, SameSite cookie. PostgreSQL holds a digest of the session token. Express resolves the patient panel for each request. The clinician has access to assigned records. A patient has access to one record and cannot change the schedule or see internal staff tasks. The demo has fixed identities and is unsuitable for a production deployment.
@@ -30,7 +32,7 @@ Use Node 22, Python 3.12 and PostgreSQL 16. Create an empty local development da
 
 ```sh
 psql -v ON_ERROR_STOP=1 -f database/schema.sql
-psql -v ON_ERROR_STOP=1 -f database/seed.sql
+psql -v ON_ERROR_STOP=1 -f examples/clinic/seed.sql
 python -m venv .venv
 source .venv/bin/activate
 python -m pip install -r models/requirements.txt

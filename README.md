@@ -2,7 +2,12 @@
 
 AIHealth is a web application for exploring clinical records, appointments and follow-up work. A clinician can find a patient, review measurement trends, book a visit and track a task through completion. A patient can review their own record and schedule.
 
-**Use synthetic data only.** This educational application has no live EHR connection. Its disease classifiers are research examples and cannot diagnose a patient or guide treatment.
+**Use synthetic data only.** This educational application supports a local Medplum sandbox. Its disease classifiers are research examples and cannot diagnose a patient or guide treatment.
+
+## Choose a workspace
+
+- [Hospital](examples/hospital) uses a local Medplum FHIR R4 server for charts, tasks and appointments. The example includes a Synthea importer and an interactive bed simulation. See the [EHR selection review](docs/ehr-selection.md).
+- [Clinic](examples/clinic) uses a small PostgreSQL dataset for appointment, patient portal and model demonstrations. The base database image installs only the schema.
 
 ## Run the clinic locally
 
@@ -11,10 +16,10 @@ Install Docker with Compose v2. From the repository root, copy the example setti
 ```sh
 cp .env.example .env
 # Edit POSTGRES_PASSWORD in .env before starting the services.
-docker compose up --build -d
+docker compose -f docker-compose.yml -f examples/clinic/compose.yml up --build -d
 ```
 
-Choose a private database password in `.env` before the first startup. Open [localhost:3000](http://localhost:3000). The first build downloads three public UCI datasets and trains the models for validation. The model service fits its pipelines on startup.
+Open [localhost:3000](http://localhost:3000). The first build downloads three public UCI datasets and trains the models for validation. The model service fits its pipelines on startup.
 
 The sample configuration enables password-free demo accounts and publishes only the web port on loopback. Choose **Clinician** for the clinic workspace, or **Patient** for an individual record. The incomplete patient example shows how the app responds to missing lab results. To require passwords, set `DEMO_MODE=false` and provide different values for `DOCTOR_PASSWORD` and `PATIENT_PASSWORD` before starting the stack.
 
@@ -34,7 +39,7 @@ Run `docker compose down` to stop the services. The database volume retains appo
 | --- | --- |
 | [frontend](frontend) | React and TypeScript, Material UI dialogs, Redux Toolkit, React Query, Axios, React Router, AG Grid and Recharts |
 | [backend](backend) | Express API, scoped access, sessions, patient records and workflow updates |
-| [database](database) | PostgreSQL schema and synthetic clinic data |
+| [database](database) | PostgreSQL schema for sessions and local clinic records |
 | [models](models) | Internal Python service for kidney, heart, liver and diabetes classification |
 
 The [Windows archive](https://github.com/ruman-shaikh/AIHealth/tree/windows-app) includes the Swing application and its matching Flask server. The [Android archive](https://github.com/ruman-shaikh/AIHealth/tree/android-app) contains the original mobile client.

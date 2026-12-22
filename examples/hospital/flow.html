@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AIHealth · Hospital flow</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f7f8;color:#123142;font:16px/1.5 system-ui,sans-serif}
+main{max-width:1140px;padding:0 24px 36px;margin:auto}
+header{background:#102c3c;color:white;padding:21px 0}header div{max-width:1140px;margin:auto;padding:0 24px;display:flex;justify-content:space-between;align-items:center}
+header strong{font-size:20px}header small{color:#a7e4de;letter-spacing:1.6px}
+h1{font-size:clamp(25px,4vw,38px);margin:30px 0 0;letter-spacing:-1px}p{margin:6px 0 18px;color:#526978}
+section,article{border:1px solid #dbe4e9;background:white;border-radius:14px;padding:20px}
+.grid,.stats{display:grid;gap:16px;margin:18px 0;grid-template-columns:280px 1fr}
+.stats{grid-template-columns:repeat(4,1fr)}h2{font-size:18px;margin:0 0 14px}label{display:block;margin:20px 0;font-weight:500}
+input{width:100%;accent-color:#008675}output{color:#007b6a;float:right;font-weight:bold}
+button{padding:9px 16px;border-radius:8px;background:#00786b;color:white;border:0;font:bold 14px system-ui;cursor:pointer}
+button+button{background:#e6f4f0;color:#006f60;margin-left:8px}b{display:block;font-size:28px;letter-spacing:-.6px}
+small{font-size:13px;color:#526978}svg{width:100%;display:block}article{padding:16px 20px}table{width:100%;border-collapse:collapse;font-size:14px}
+td,th{padding:11px;text-align:left;border-bottom:1px solid #e8eef0}a{color:#00766a}
+@media(max-width:780px){.grid{grid-template-columns:1fr}.stats{grid-template-columns:1fr 1fr}section{padding:14px;min-width:0}td,th{padding:5px}header small{letter-spacing:0}}
+</style>
+<header><div><strong>AIHealth</strong><small>HOSPITAL SIMULATION</small></div></header>
+<main>
+<h1>From the emergency department to a bed</h1>
+<p>Explore 30 days in a simulated hospital unit. Change one setting at a time to see how delays build up.</p>
+<div class="stats" id="stats" aria-live="polite"></div>
+<div class="grid">
+<section><h2>Scenario</h2>
+<label>ED arrivals per day <output id="rateVal"></output><input type="range" min="30" max="150" id="rate" value="90"></label>
+<label>Ward beds <output id="wardVal"></output><input type="range" min="30" max="130" id="ward" value="60"></label>
+<label>ICU beds <output id="icuVal"></output><input type="range" min="2" max="20" id="icu" value="6"></label>
+<button id="base">Baseline</button><button id="surge">Surge +30%</button>
+</section>
+<section><h2>Patients waiting in the ED for a bed</h2>
+<svg viewBox="0 0 710 215" id="chart" role="img" aria-label="Hourly patients waiting for inpatient beds"></svg>
+<label>Simulation clock <output id="clock"></output><input type="range" min="0" max="719" value="719" id="hour"></label>
+<div id="census"></div>
+</section></div>
+<section><h2>What drives the simulation</h2>
+<p id="methods"></p>
+<p>Arrivals follow a constant Poisson process. ED decision times use an assumed three-hour median. Available beds go to patients in decision order within each unit. The first 14 days fill the beds before measurement. Each admitted patient occupies a single unit until discharge. Delays may extend beyond day 30. No transfers, staffing schedules, elective demand or patient-level predictions are included.</p>
+<h2>How the charts compare</h2><p>Median values across measurements in mg/dL. The groups differ in acuity, sampling frequency and setting. Results are benchmarks only.</p>
+<table><thead><tr><th>Test</th><th>Synthea</th><th>MIMIC-IV</th><th>eICU</th></tr></thead><tbody id="labs"></tbody></table>
+<p id="facility"></p>
+<small>Sources include the <a href="https://physionet.org/content/mimic-iv-demo/2.2/">MIMIC-IV demo</a> and <a href="https://physionet.org/content/eicu-crd-demo/2.0.1/">eICU demo</a> on PhysioNet (ODbL 1.0), <a href="https://www.cdc.gov/nchs/data/nhamcs/web_tables/2022-nhamcs-ed-web-tables.pdf">CDC NHAMCS 2022</a>, <a href="https://data.cms.gov/">CMS</a> and Synthea. Educational simulation only.</small></section>
+</main>
+<script src="flow.js"></script>
+<script>
+const el=id=>document.getElementById(id);
+let result;
+function show(){
+ const i=+el('hour').value,h=result.hours[i];
+ el('clock').textContent='Day '+(1+Math.floor(i/24))+' · '+String(i%24).padStart(2,'0')+':00';
+ el('census').textContent='ED '+h.ed+' including '+h.waiting+' waiting   ·   Ward '+h.ward+'   ·   ICU '+h.icu;
+ el('cursor').setAttribute('transform','translate('+(44+i*650/719)+' 0)');
+}
+function render(){
+ const options={};
+ for(const key of ['rate','ward','icu']) el(key+'Val').value=options[key]=+el(key).value;
+ result=simulate(profile,options);
+ const {hours,p90,arrivals,admitted}=result;
+ const series=hours.map(h=>h.waiting);
+ const peak=Math.max(...series);
+ const max=Math.max(4,Math.ceil(peak/4)*4);
+ el('stats').innerHTML=[['ED arrivals',arrivals.toLocaleString()],['Admission decisions',admitted],['Peak waiting',peak],['90th percentile wait',p90.toFixed(1)+' h']].map(([title,v])=>'<article><small>'+title+'</small><b>'+v+'</b></article>').join('');
+ const path=series.map((v,i)=>(44+i*650/719)+','+(182-165*v/max)).join(' ');
+ el('chart').innerHTML=Array.from({length:5},(_,i)=>'<path d="M44 '+(182-i*41.25)+'h650" stroke="#dae4e9"/><text fill="#526978" x="4" y="'+(187-i*41.25)+'">'+i*max/4+'</text>').join('')+'<polygon points="44,182 '+path+' 694,182" fill="#d9f3ec"/><polyline points="'+path+'" fill="none" stroke="#008675" stroke-width="2"/><path id="cursor" d="M0 15V184" stroke="#cc6820" stroke-width="2"/><text x="44" y="210">Day 1</text><text x="630" y="210">Day 30</text>';
+ show();
+}
+function init(data){
+ window.profile=data;
+ el('methods').textContent='CDC estimates put hospital admissions at 11.5% of ED visits, including 2% to critical care. Stay lengths use lognormal fits to the medians and quartiles of '+data.mimic_days.n+' MIMIC hospital admissions ('+data.mimic_days.median+' days as a ward proxy) and '+data.icu_hours.n+' eICU stays ('+data.icu_hours.median+' hours).';
+ el('labs').innerHTML=Object.entries(data.labs_mg_dl).map(([name,v])=>'<tr><td>'+name+'</td><td>'+v.synthea.median+'</td><td>'+v.mimic.median+'</td><td>'+v.eicu.median+'</td></tr>').join('');
+ el('facility').textContent='For scale, Beth Israel Deaconess reported '+data.cms.beds+' beds and '+data.cms.discharges.toLocaleString()+' discharges in its 2022 CMS cost report. This scenario covers a hypothetical subset of beds.';
+ for(const key of ['rate','ward','icu']) el(key).oninput=render;
+ el('hour').oninput=show;
+ for(const key of ['base','surge']) el(key).onclick=()=>{el('rate').value=key==='base'?90:117;el('ward').value=60;el('icu').value=6;render()};
+ render();
+}
+fetch('benchmarks.json').then(r=>r.json()).then(init);
+</script>
+</html>

@@ -1,0 +1,4 @@
+services:
+  db:
+    volumes:
+      - ./examples/clinic/seed.sql:/docker-entrypoint-initdb.d/02-seed.sql:ro

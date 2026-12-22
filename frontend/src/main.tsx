@@ -53,7 +53,7 @@ import './style.css';
 const authChannel =
   typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel('aihealth-session');
 if (authChannel) authChannel.onmessage = () => window.location.replace('/');
-function Login({ demo }: { demo: boolean }) {
+function Login({ demo, hospital }: { demo: boolean; hospital?: boolean }) {
   const [actor, setActor] = useState('doctor');
   const signIn = useMutation(
     (password: string) => api.post<Session>('/login', { actor, password }),
@@ -71,7 +71,7 @@ function Login({ demo }: { demo: boolean }) {
       <aside>
         <Logo />
         <div>
-          <span className="kicker">NORTHSIDE CLINIC</span>
+          <span className="kicker">{hospital ? 'MEDPLUM · FHIR R4' : 'NORTHSIDE CLINIC'}</span>
           <h1>
             One place to <br />
             follow care.
@@ -104,25 +104,27 @@ function Login({ demo }: { demo: boolean }) {
               ? 'Choose a demo workspace. All records are synthetic.'
               : 'Choose your role and enter your password.'}
           </p>
-          {(['doctor', 'patient'] as const).map((role) => (
-            <button
-              type="button"
-              aria-pressed={actor === role || (role === 'patient' && actor === 'other')}
-              className={
-                'choice ' +
-                (actor === role || (role === 'patient' && actor === 'other') ? 'chosen' : '')
-              }
-              key={role}
-              onClick={() => setActor(role)}
-            >
-              {role === 'doctor' ? <Stethoscope /> : <UserRound />}
-              <span>
-                {role === 'doctor' ? 'Clinician' : 'Patient'}
-                <small>{role === 'doctor' ? 'Dr. Sarah Chen' : 'Olivia Bennett'}</small>
-              </span>
-              <i />
-            </button>
-          ))}
+          {(['doctor', 'patient'] as const)
+            .filter((r) => !hospital || r === 'doctor')
+            .map((role) => (
+              <button
+                type="button"
+                aria-pressed={actor === role || (role === 'patient' && actor === 'other')}
+                className={
+                  'choice ' +
+                  (actor === role || (role === 'patient' && actor === 'other') ? 'chosen' : '')
+                }
+                key={role}
+                onClick={() => setActor(role)}
+              >
+                {role === 'doctor' ? <Stethoscope /> : <UserRound />}
+                <span>
+                  {role === 'doctor' ? 'Clinician' : 'Patient'}
+                  <small>{role === 'doctor' ? 'Dr. Sarah Chen' : 'Olivia Bennett'}</small>
+                </span>
+                <i />
+              </button>
+            ))}
           {demo && actor !== 'doctor' && (
             <label>
               Sample record
@@ -224,7 +226,8 @@ function Workspace({ user }: { user: Account }) {
           <div className="clinic">
             <Building2 />
             <div>
-              Northside Clinic<small>Primary care</small>
+              {data.hospital ? 'Hospital' : 'Northside Clinic'}
+              <small>{data.hospital ? 'Medplum · FHIR R4' : 'Primary care'}</small>
             </div>
           </div>
           <button onClick={() => logout.mutate()}>
@@ -302,7 +305,11 @@ function App() {
         )}
       </div>
     );
-  return data.user ? <Workspace user={data.user} /> : <Login demo={data.demo} />;
+  return data.user ? (
+    <Workspace user={data.user} />
+  ) : (
+    <Login demo={data.demo} hospital={data.hospital} />
+  );
 }
 api.interceptors.response.use(
   (r) => r,

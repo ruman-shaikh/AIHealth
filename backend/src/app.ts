@@ -1,3 +1,5 @@
+import { hospital, Connection } from './medplum';
+import { task, visit, visitStatus } from './validation';
 import express, { ErrorRequestHandler } from 'express';
 import helmet from 'helmet';
 import cookieParser from 'cookie-parser';
@@ -7,19 +9,6 @@ import { z, ZodError } from 'zod';
 
 const roles = z.enum(['doctor', 'patient', 'other']);
 const login = z.object({ actor: roles, password: z.string().max(512).default('') });
-const day = z.string().date();
-const task = z.object({
-  patient: z.string(),
-  title: z.string().trim().min(1).max(120),
-  due: day,
-  priority: z.enum(['High', 'Normal', 'Low']),
-});
-const visit = z.object({
-  patient: z.string(),
-  reason: z.string().trim().min(1).max(60),
-  date: day,
-  time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
-});
 const cookie = 'ai_session';
 const digest = (value: string) => createHash('sha256').update(value).digest('hex');
 const actors = {
@@ -31,6 +20,7 @@ type Settings = {
   demo: boolean;
   secure: boolean;
   mlUrl: string;
+  medplum?: Connection;
   doctorPassword?: string;
   patientPassword?: string;
 };
@@ -48,7 +38,11 @@ export function createApp(db: Pool, settings: Settings) {
   });
   app.get('/api/session', async (req, res) => {
     const actor = await identify(req.cookies[cookie]);
-    res.json({ user: actor ? actors[actor] : null, demo: settings.demo });
+    res.json({
+      user: actor ? actors[actor] : null,
+      demo: settings.demo,
+      hospital: !!settings.medplum,
+    });
   });
   async function identify(token?: string) {
     if (typeof token !== 'string') return null;
@@ -56,10 +50,12 @@ export function createApp(db: Pool, settings: Settings) {
       'SELECT actor FROM sessions WHERE digest=$1 AND expires>now()',
       [digest(token)],
     );
-    return rows.length ? roles.parse(rows[0].actor) : null;
+    const actor = rows.length ? roles.parse(rows[0].actor) : null;
+    return settings.medplum && actor !== 'doctor' ? null : actor;
   }
   app.post('/api/login', async (req, res) => {
     const { actor, password } = login.parse(req.body);
+    if (settings.medplum && actor !== 'doctor') return res.sendStatus(403);
     const expected = actor === 'doctor' ? settings.doctorPassword : settings.patientPassword;
     if (
       !settings.demo &&
@@ -84,7 +80,7 @@ export function createApp(db: Pool, settings: Settings) {
       sameSite: 'strict',
       maxAge: 1800000,
     });
-    res.json({ user: actors[actor], demo: settings.demo });
+    res.json({ user: actors[actor], demo: settings.demo, hospital: !!settings.medplum });
   });
   app.post('/api/logout', async (req, res) => {
     await db.query('DELETE FROM sessions WHERE digest=$1', [digest(req.cookies[cookie] || '')]);
@@ -96,8 +92,14 @@ export function createApp(db: Pool, settings: Settings) {
       res.sendStatus(401);
       return;
     }
-    const user = actors[actor];
     res.locals.actor = actor;
+    next();
+  });
+  if (settings.medplum) app.use('/api', hospital(settings.medplum));
+  app.use('/api', async (req, res, next) => {
+    if (settings.medplum) return next();
+    const actor = roles.parse(res.locals.actor);
+    const user = actors[actor];
     const { rows } = await db.query(
       user.role === 'doctor'
         ? 'SELECT id FROM patients WHERE clinician=$1'
@@ -250,9 +252,7 @@ export function createApp(db: Pool, settings: Settings) {
     );
   });
   app.patch('/api/visits/:id', async (req, res) => {
-    const { status } = z
-      .object({ status: z.enum(['Checked in', 'Completed', 'Cancelled']) })
-      .parse(req.body);
+    const { status } = visitStatus.parse(req.body);
     const id = z.coerce.number().positive().int().parse(req.params.id);
     await change(
       res,
@@ -268,6 +268,7 @@ export function createApp(db: Pool, settings: Settings) {
       res.sendStatus(400);
       return;
     }
+    if ([404, 409, 502].includes(err.status)) return void res.sendStatus(err.status);
     if (err.code === '23505') {
       res.sendStatus(409);
       return;

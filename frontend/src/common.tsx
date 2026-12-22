@@ -52,7 +52,10 @@ export function Patient({ p }: { p: Person }) {
       <Avatar name={p.name} />
       <span>
         {p.name}
-        <small>{p.id}</small>
+        <small>
+          {p.deceased ? 'Deceased · ' : ''}
+          {p.id.slice(0, 12)}
+        </small>
       </span>
     </Link>
   );
@@ -142,7 +145,7 @@ export function Tasks({ tasks }: { tasks: Task[] }) {
 export function Visits({ visits }: { visits: Visit[] }) {
   const { person, today, doctor } = clinicalData();
   const update = useMutation(
-    ({ id, status }: { id: number; status: string }) => api.patch('/visits/' + id, { status }),
+    ({ id, status }: { id: Visit['id']; status: string }) => api.patch('/visits/' + id, { status }),
     { onSettled: () => refresh() },
   );
   const [visit, setVisit] = useState<Visit>();
@@ -286,7 +289,7 @@ function SearchPatients() {
 }
 export function Modals({ logout }: { logout: () => void }) {
   const modal = useModal();
-  const { patients, user, tasks, today, doctor } = clinicalData();
+  const { patients, user, tasks, today, doctor, hospital } = clinicalData();
   const task = modal?.type === 'task';
   const create = useMutation(
     (body: Record<string, FormDataEntryValue>) => api.post(task ? '/tasks' : '/visits', body),
@@ -306,7 +309,10 @@ export function Modals({ logout }: { logout: () => void }) {
           <Avatar name={user.name} />
           {user.name}
         </div>
-        <p>{doctor ? 'Primary care physician' : 'Patient'} · Northside Clinic</p>
+        <p>
+          {doctor ? 'Primary care physician' : 'Patient'} ·{' '}
+          {hospital ? 'Medplum hospital' : 'Northside Clinic'}
+        </p>
         <p>All records are synthetic. Appointment times use UTC.</p>
         <button className="outline" onClick={logout}>
           Sign out
@@ -337,11 +343,13 @@ export function Modals({ logout }: { logout: () => void }) {
             <option disabled value="">
               Select patient
             </option>
-            {patients.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.name} · {p.id}
-              </option>
-            ))}
+            {patients
+              .filter((p) => !p.deceased)
+              .map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name} · {p.id}
+                </option>
+              ))}
           </select>
         </label>
         <label>

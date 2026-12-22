@@ -11,3 +11,8 @@ dist/
 .env
 coverage/
 *.tsbuildinfo
+
+# Local hospital exports and downloaded source data
+examples/hospital/cohort/
+examples/hospital/public/
+hospital-flow.html

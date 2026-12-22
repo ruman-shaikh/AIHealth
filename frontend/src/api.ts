@@ -14,13 +14,14 @@ export const client = new QueryClient({
 export type Person = {
   id: string;
   name: string;
-  age: number;
+  age: number | null;
+  deceased?: boolean;
   sex: string;
   dob: string;
   phone: string;
 };
 export type Visit = {
-  id: number;
+  id: number | string;
   patient: string;
   date: string;
   time: string;
@@ -28,18 +29,24 @@ export type Visit = {
   status: string;
 };
 export type Task = {
-  id: number;
+  id: number | string;
   patient: string;
   title: string;
   due: string;
   completed: string | null;
   priority: string;
 };
-export type Workspace = { patients: Person[]; visits: Visit[]; tasks: Task[]; today: string };
+export type Workspace = {
+  hospital?: boolean;
+  patients: Person[];
+  visits: Visit[];
+  tasks: Task[];
+  today: string;
+};
 export type RecordData = {
   measurements: Record<string, string | number>;
   labs: { taken: string; pressure: number; glucose: number; creatinine: number }[];
-  events: { summary: string; recorded: string; id: number }[];
+  events: { category?: string; summary: string; recorded: string; id: number | string }[];
 };
 export type Catalog = Record<
   string,
@@ -53,7 +60,7 @@ export type Catalog = Record<
 >;
 export type Prediction = { missing_or_invalid: string[]; predictions: Record<string, string> };
 export type Account = { name: string; role: 'doctor' | 'patient'; patient: string | null };
-export type Session = { user: Account | null; demo: boolean };
+export type Session = { hospital?: boolean; user: Account | null; demo: boolean };
 export const get = async <T>(path: string): Promise<T> => (await api.get<T>(path)).data;
 export function useSession() {
   return useQuery('session', () => get<Session>('/session'), { staleTime: 0 });
