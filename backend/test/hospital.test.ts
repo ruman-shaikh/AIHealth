@@ -48,14 +48,20 @@ test(
       await patch('tasks/' + task)
         .send({ done: true })
         .expect(409);
+      // A visit holds a 30 minute slot, so a free start is one whole slot clear of
+      // every active visit that day. Looking only for an unused exact start time
+      // picks a minute that still overlaps a neighbour, which the API rejects.
+      const slot = 1800000;
+      const booked = (existing as { date: string; time: string; status: string }[])
+        .filter((v) => v.date === today && v.status !== 'Cancelled')
+        .map((v) => Date.parse(today + 'T' + v.time + ':00Z'));
       const time = Array.from({ length: 1440 }, (_, i) =>
         new Date(i * 60000).toISOString().slice(11, 16),
-      ).find(
-        (time) =>
-          !(existing as { date: string; time: string; status: string }[]).some(
-            (v) => v.date === today && v.time === time && v.status !== 'Cancelled',
-          ),
-      );
+      ).find((candidate) => {
+        const start = Date.parse(today + 'T' + candidate + ':00Z');
+        return booked.every((taken) => Math.abs(taken - start) >= slot);
+      });
+      assert.ok(time, 'no free slot left today');
       const visit = (
         await post('visits').send({ patient, reason: 'Follow up', date: today, time }).expect(200)
       ).body.id;
