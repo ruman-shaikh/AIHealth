@@ -52,7 +52,7 @@ The Express process binds to loopback in hospital mode. With MEDPLUM_URL unset t
 
 - The [adapter](../../backend/src/medplum.ts) requests a client credentials token at `/oauth2/token`. The browser sees only its AIHealth session cookie.
 - The directory queries tagged Patient resources. The chart searches Encounter, Condition, MedicationRequest, Observation, Procedure, Claim and Immunization by patient under `/fhir/R4`. It verifies references again before returning summaries. Dates for chart events come from the source. Scheduling uses today's UTC calendar.
-- New work becomes a FHIR Task referring to the patient. Closing and reopening change its status. An Appointment moves from booked to checked-in to fulfilled, or to cancelled before fulfillment. A conditional create reserves an exact start time. This does not implement interval overlap checks. Updates use the resource version in If-Match.
+- New work becomes a FHIR Task referring to the patient. Closing and reopening change its status. An Appointment moves from booked to checked-in to fulfilled, or to cancelled before fulfillment. A visit holds a 30 minute slot. The adapter searches that interval and rejects an overlapping appointment, then a conditional create reserves the exact start time. The search runs before the write, so a simultaneous booking can still pass where the clinic database, which enforces the interval as a constraint, would refuse it. Updates use the resource version in If-Match.
 - Run `HOSPITAL_TEST=true npm test` in backend with both a disposable AIHealth test database seeded with the clinic example for the clinic tests and a disposable Medplum project for the hospital test. The integration test leaves synthetic workflow records.
 
 ## Imported cohort

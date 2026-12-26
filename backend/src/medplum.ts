@@ -9,6 +9,7 @@ const meta = { tag: [tag] };
 const tagged = (r: R4.Resource) =>
   r.meta?.tag?.some((t) => t.system === system && t.code === tag.code);
 const today = () => new Date().toISOString().slice(0, 10);
+const slot = 1800000; // A visit occupies 30 minutes.
 const id = z.string().uuid();
 const fail = (status: number) => {
   throw Object.assign(Error('FHIR request failed'), { status });
@@ -67,11 +68,15 @@ class Medplum {
   }
   async search<T extends R4.FhirResource>(
     type: T['resourceType'],
-    query: Record<string, string> = {},
+    query: Record<string, string | string[]> = {},
   ) {
     const rows: T[] = [];
-    let path =
-      type + '?' + new URLSearchParams({ ...query, _tag: system + '|hospital', _count: '200' });
+    const params = new URLSearchParams();
+    for (const [key, value] of Object.entries(query))
+      for (const item of Array.isArray(value) ? value : [value]) params.append(key, item);
+    params.append('_tag', system + '|hospital');
+    params.append('_count', '200');
+    let path = type + '?' + params;
     while (path) {
       const page = await this.send<R4.Bundle<T>>(path);
       if (page.type !== 'searchset') fail(502);
@@ -266,13 +271,24 @@ export function hospital(config: Connection) {
     const start = v.date + 'T' + v.time + ':00Z';
     const actor = await eligible(v.patient);
     if (v.date < today()) fail(409);
+    // Every visit is one slot long, so anything starting within a slot either side overlaps.
+    // FHIR cannot express this as a constraint, so this reads before it writes and a
+    // simultaneous booking can still pass; the conditional create below still holds the
+    // exact start time.
+    const clashes = await client.search<R4.Appointment>('Appointment', {
+      date: [
+        'gt' + new Date(Date.parse(start) - slot).toISOString(),
+        'lt' + new Date(Date.parse(start) + slot).toISOString(),
+      ],
+    });
+    if (clashes.some((a) => a.status !== 'cancelled')) fail(409);
     const body: R4.Appointment = {
       resourceType: 'Appointment',
       meta,
       identifier: [{ system: system + '/slot', value: start }],
       status: 'booked',
       start,
-      end: new Date(Date.parse(start) + 1800000).toISOString(),
+      end: new Date(Date.parse(start) + slot).toISOString(),
       description: v.reason,
       participant: [{ actor, status: 'accepted' }],
     };

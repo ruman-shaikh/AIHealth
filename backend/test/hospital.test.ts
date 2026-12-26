@@ -62,6 +62,12 @@ test(
       await post('visits')
         .send({ patient, reason: 'Double booking', date: today, time })
         .expect(409);
+      const overlapping = new Date(Date.parse(today + 'T' + time + ':00Z') + 13 * 60000)
+        .toISOString()
+        .slice(11, 16);
+      await post('visits')
+        .send({ patient, reason: 'Overlapping', date: today, time: overlapping })
+        .expect(409);
       await patch('visits/' + visit)
         .send({ status: 'Completed' })
         .expect(409);

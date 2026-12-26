@@ -28,4 +28,8 @@ CREATE INDEX ON events(patient,recorded DESC);
 CREATE INDEX ON visits(scheduled);
 CREATE INDEX ON tasks(due) WHERE completed IS NULL;
 COMMIT;
-CREATE UNIQUE INDEX reserved_slot ON visits(scheduled) WHERE status <> 'Cancelled';
+-- A visit occupies a 30 minute slot. The database rejects any overlapping active visit, so
+-- two concurrent bookings cannot double book a clinician.
+ALTER TABLE visits ADD CONSTRAINT reserved_slot
+  EXCLUDE USING gist (tsrange(scheduled, scheduled + interval '30 minutes') WITH &&)
+  WHERE (status <> 'Cancelled');

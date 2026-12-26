@@ -21,7 +21,7 @@ Send JSON and the header `X-AIHealth: web` for writes. Retain the session cookie
 | GET /api/records/{id} | Measurements, weekly observations and visible timeline entries |
 | POST /api/tasks | patient, title, due, priority (High, Normal or Low) |
 | PATCH /api/tasks/{id} | done (boolean). Repeated transitions return 409. |
-| POST /api/visits | patient, reason, date, time. A unique index prevents duplicate active slots. |
+| POST /api/visits | patient, reason, date, time. A visit holds a 30 minute slot and an overlapping active visit is rejected. |
 | PATCH /api/visits/{id} | status (Checked in, Completed or Cancelled). Future visits can only be cancelled. |
 | GET /api/models | Features, scores and confusion matrices for every condition |
 | POST /api/records/{id}/predict/{task} | Empty JSON object. Choose ckd, heart, liver or diabetes. Missing inputs suppress prediction. |

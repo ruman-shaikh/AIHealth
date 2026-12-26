@@ -269,7 +269,7 @@ export function createApp(db: Pool, settings: Settings) {
       return;
     }
     if ([404, 409, 502].includes(err.status)) return void res.sendStatus(err.status);
-    if (err.code === '23505') {
+    if (err.code === '23505' || err.code === '23P01') {
       res.sendStatus(409);
       return;
     }

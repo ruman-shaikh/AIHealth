@@ -56,6 +56,24 @@ test('clinician can change tasks only inside panel', async () => {
     ]);
   }
 });
+test('a booked visit blocks an overlapping slot but not an adjacent one', async () => {
+  await doctor.post('/api/login').set('X-AIHealth', 'web').send({ actor: 'doctor' }).expect(200);
+  const { today } = (await doctor.get('/api/workspace').expect(200)).body;
+  const book = (time: string, reason: string) =>
+    doctor
+      .post('/api/visits')
+      .set('X-AIHealth', 'web')
+      .send({ patient: 'AH-1042', reason, date: today, time });
+  const reasons = ['Overlap base', 'Overlap inside', 'Overlap adjacent'];
+  try {
+    await book('19:07', reasons[0]).expect(200);
+    await book('19:20', reasons[1]).expect(409); // 13 minutes in, inside the 30 minute slot
+    await book('19:37', reasons[2]).expect(200); // exactly one slot later, so it is free
+  } finally {
+    await db.query('DELETE FROM visits WHERE reason=ANY($1)', [reasons]);
+    await db.query('DELETE FROM events WHERE summary LIKE $1', ['Appointment booked · Overlap%']);
+  }
+});
 test('password mode rejects bad credentials and demo-only identities', async () => {
   const secured = createApp(db, {
     demo: false,
