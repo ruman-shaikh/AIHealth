@@ -7,7 +7,7 @@ AIHealth is a web application for exploring clinical records, appointments and f
 ## Choose a workspace
 
 - [Hospital](examples/hospital) uses a local Medplum FHIR R4 server for charts, tasks and appointments. The example includes a Synthea importer and an interactive bed simulation. See the [EHR selection review](docs/ehr-selection.md).
-- [Vendor estate](examples/estate) runs Medplum, a second FHIR server, Odoo and Synthea side by side from upstream distributions, so the same patient can exist in stores that disagree. No lab system yet.
+- [Vendor estate](examples/estate) starts Medplum, a second FHIR server and Odoo side by side for data integration work.
 - [Clinic](examples/clinic) uses a small PostgreSQL dataset for appointment, patient portal and model demonstrations. The base database image installs only the schema.
 
 ## Run the clinic locally

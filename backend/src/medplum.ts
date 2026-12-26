@@ -62,6 +62,7 @@ class Medplum {
       },
       body: body && JSON.stringify(body),
     });
+    if (r.status === 401) this.expires = 0; // Revoked early: authenticate again next time.
     if (unique && r.status === 200) fail(409);
     if (!r.ok) fail([409, 412].includes(r.status) ? 409 : r.status === 404 ? 404 : 502);
     return r.json();
@@ -76,6 +77,7 @@ class Medplum {
       for (const item of Array.isArray(value) ? value : [value]) params.append(key, item);
     params.append('_tag', system + '|hospital');
     params.append('_count', '200');
+    params.append('_sort', '_lastUpdated'); // Pages are only stable with an order.
     let path = type + '?' + params;
     while (path) {
       const page = await this.send<R4.Bundle<T>>(path);
@@ -172,7 +174,9 @@ const visitLabels: Record<string, string> = {
   'checked-in': 'Checked in',
   fulfilled: 'Completed',
   cancelled: 'Cancelled',
+  noshow: 'No show',
 };
+const dropped = ['cancelled', 'rejected', 'failed', 'entered-in-error'];
 const priorities: Record<string, string> = { urgent: 'High', routine: 'Normal' };
 function person(p: R4.Patient) {
   const name = p.name?.[0];
@@ -204,7 +208,7 @@ export function hospital(config: Connection) {
       .sort((a, b) => a.name.localeCompare(b.name));
     const panel = new Set(patients.map((p) => 'Patient/' + p.id));
     const tasks = (await client.search<R4.Task>('Task'))
-      .filter((t) => panel.has(t.for?.reference || ''))
+      .filter((t) => panel.has(t.for?.reference || '') && !dropped.includes(t.status))
       .map((t) => ({
         id: t.id,
         patient: t.for!.reference!.slice(8),
@@ -218,12 +222,17 @@ export function hospital(config: Connection) {
       }))
       .sort((a, b) => a.due.localeCompare(b.due));
     const visits = (await client.search<R4.Appointment>('Appointment'))
-      .filter((v) => panel.has(v.participant[0]?.actor?.reference || ''))
+      .filter(
+        (v) =>
+          v.start &&
+          v.status !== 'entered-in-error' &&
+          panel.has(v.participant[0]?.actor?.reference || ''),
+      )
       .map((v) => ({
         id: v.id,
         patient: v.participant[0].actor!.reference!.slice(8),
         reason: v.description,
-        status: visitLabels[v.status],
+        status: visitLabels[v.status] || v.status,
         date: v.start!.slice(0, 10),
         time: v.start!.slice(11, 16),
       }))
@@ -234,9 +243,10 @@ export function hospital(config: Connection) {
     const patient = await client.read<R4.Patient>('Patient', req.params.id);
     res.json({ events: await chart(client, patient.id!), measurements: {}, labs: [] });
   });
-  async function eligible(key: string) {
+  // Work for a patient who has died can be closed but not started.
+  async function eligible(key: string, closing = false) {
     const patient = await client.read<R4.Patient>('Patient', key);
-    if (patient.deceasedDateTime || patient.deceasedBoolean) fail(409);
+    if (!closing && (patient.deceasedDateTime || patient.deceasedBoolean)) fail(409);
     return { reference: 'Patient/' + key };
   }
   router.post('/tasks', async (req, res) => {
@@ -259,8 +269,8 @@ export function hospital(config: Connection) {
   router.patch('/tasks/:id', async (req, res) => {
     const { done } = z.object({ done: z.boolean() }).parse(req.body);
     const t = await client.read<R4.Task>('Task', req.params.id);
-    await eligible(t.for?.reference?.replace(/^Patient\//, '') || '');
-    if (t.status !== (done ? 'requested' : 'completed')) fail(409);
+    await eligible(t.for?.reference?.replace(/^Patient\//, '') || '', done);
+    if ((t.status === 'completed') === done || dropped.includes(t.status)) fail(409);
     t.status = done ? 'completed' : 'requested';
     t.lastModified = new Date().toISOString();
     await client.send('Task/' + t.id, t);
@@ -302,7 +312,10 @@ export function hospital(config: Connection) {
   router.patch('/visits/:id', async (req, res) => {
     const { status } = visitStatus.parse(req.body);
     const v = await client.read<R4.Appointment>('Appointment', req.params.id);
-    await eligible(v.participant[0]?.actor?.reference?.replace(/^Patient\//, '') || '');
+    await eligible(
+      v.participant[0]?.actor?.reference?.replace(/^Patient\//, '') || '',
+      status !== 'Checked in',
+    );
     if (
       !['booked', 'checked-in'].includes(v.status) ||
       (status !== 'Cancelled' &&

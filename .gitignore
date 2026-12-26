@@ -1,16 +1,11 @@
-.gradle/
-build/
 __pycache__/
 *.py[cod]
-*.sqlite3*
 .venv/
 models/data/*.csv
 !models/data/kidney_disease.csv
 node_modules/
 dist/
 .env
-coverage/
-*.tsbuildinfo
 
 # Local hospital exports and downloaded source data
 examples/hospital/cohort/

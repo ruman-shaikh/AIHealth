@@ -1,43 +1,10 @@
 {
-  "source_rows": {
-    "patients": 100,
-    "admissions": 275,
-    "labevents": 107727,
-    "diagnoses_icd": 4506,
-    "prescriptions": 18087,
-    "procedures_icd": 722,
-    "transfers": 1190,
-    "emar": 35835,
-    "icustays": 140,
-    "icu": 2520,
-    "lab": 434660,
-    "medication": 75604,
-    "treatment": 38290,
-    "diagnosis": 24978
-  },
-  "mimic_fhir": {
-    "Patient": 100,
-    "Condition": 4506,
-    "Encounter": 275,
-    "EncounterICU": 140,
-    "EncounterED": 222,
-    "MedicationRequest": 17552,
-    "ObservationLabevents": 107727,
-    "Procedure": 722
-  },
   "mimic_days": {
     "n": 275,
     "mean": 6.876,
     "p25": 2.692,
     "median": 4.853,
     "p75": 8.768
-  },
-  "chart_to_store_minutes": {
-    "n": 106735,
-    "mean": 103.975,
-    "p25": 39.0,
-    "median": 65.0,
-    "p75": 102.0
   },
   "icu_hours": {
     "n": 2520,
@@ -46,7 +13,6 @@
     "median": 35.333,
     "p75": 66.642
   },
-  "icu_facilities": 186,
   "labs_mg_dl": {
     "glucose": {
       "mimic": {
@@ -95,51 +61,8 @@
       }
     }
   },
-  "synpuf": {
-    "segments": 66773,
-    "claims": 66705,
-    "beneficiaries": 37780
-  },
   "cms": {
-    "facility": "BETH ISRAEL DEACONESS MEDICAL CENTER",
     "beds": 705,
-    "discharges": 35447,
-    "medicare_discharges": 9753,
-    "drgs": [
-      {
-        "DRG_Cd": "871",
-        "DRG_Desc": "SEPTICEMIA OR SEVERE SEPSIS WITHOUT MV >96 HOURS WITH MCC",
-        "Tot_Dschrgs": "385"
-      },
-      {
-        "DRG_Cd": "291",
-        "DRG_Desc": "HEART FAILURE AND SHOCK WITH MCC",
-        "Tot_Dschrgs": "366"
-      },
-      {
-        "DRG_Cd": "177",
-        "DRG_Desc": "RESPIRATORY INFECTIONS AND INFLAMMATIONS WITH MCC",
-        "Tot_Dschrgs": "223"
-      },
-      {
-        "DRG_Cd": "267",
-        "DRG_Desc": "ENDOVASCULAR CARDIAC VALVE REPLACEMENT AND SUPPLEMENT PROCEDURES WITHOUT MCC",
-        "Tot_Dschrgs": "213"
-      },
-      {
-        "DRG_Cd": "064",
-        "DRG_Desc": "INTRACRANIAL HEMORRHAGE OR CEREBRAL INFARCTION WITH MCC",
-        "Tot_Dschrgs": "136"
-      }
-    ],
-    "op18b_minutes": 326,
-    "readmission_ratios": {
-      "READM-30-PN-HRRP": "1.0153",
-      "READM-30-HIP-KNEE-HRRP": "0.9305",
-      "READM-30-HF-HRRP": "0.9982",
-      "READM-30-COPD-HRRP": "0.9766",
-      "READM-30-CABG-HRRP": "1.0762",
-      "READM-30-AMI-HRRP": "1.1194"
-    }
+    "discharges": 35447
   }
 }

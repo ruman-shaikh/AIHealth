@@ -5,6 +5,8 @@ const demo = env.DEMO_MODE === 'true';
 if (!demo && (!env.DOCTOR_PASSWORD || (!env.MEDPLUM_URL && !env.PATIENT_PASSWORD)))
   throw Error('Configure the enabled accounts’ passwords or explicitly enable DEMO_MODE.');
 const db = new Pool();
+// Without a listener, a dropped idle connection ends the process.
+db.on('error', (err) => console.error('Database connection lost', err.message));
 createApp(db, {
   demo,
   medplum: env.MEDPLUM_URL

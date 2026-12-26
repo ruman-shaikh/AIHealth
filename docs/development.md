@@ -28,7 +28,7 @@ Send JSON and the header `X-AIHealth: web` for writes. Retain the session cookie
 
 ## Local development without Compose
 
-Use Node 22, Python 3.12 and PostgreSQL 16. Create an empty local development database. Set PGHOST, PGPORT, PGDATABASE, PGUSER and PGPASSWORD for the PostgreSQL tools and Node process. Do not point the test suite at a shared database.
+Use Node 22, Python 3.12 and PostgreSQL 16. Create an empty local development database. Set PGHOST, PGPORT, PGDATABASE, PGUSER and PGPASSWORD for the PostgreSQL tools and Node process. Do not point the test suite at a shared database. The schema loads only into an empty database, so recreate the database after a schema change. With Compose, `docker compose down -v` does this and deletes the local records.
 
 ```sh
 psql -v ON_ERROR_STOP=1 -f database/schema.sql

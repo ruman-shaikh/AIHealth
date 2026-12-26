@@ -1,6 +1,6 @@
 import { hospital, Connection } from './medplum';
 import { task, visit, visitStatus } from './validation';
-import express, { ErrorRequestHandler } from 'express';
+import express, { ErrorRequestHandler, Request } from 'express';
 import helmet from 'helmet';
 import cookieParser from 'cookie-parser';
 import { Pool } from 'pg';
@@ -11,6 +11,9 @@ const roles = z.enum(['doctor', 'patient', 'other']);
 const login = z.object({ actor: roles, password: z.string().max(512).default('') });
 const cookie = 'ai_session';
 const digest = (value: string) => createHash('sha256').update(value).digest('hex');
+// cookie-parser turns a "j:" value into an object, so only accept strings.
+const session = (req: Request) =>
+  typeof req.cookies[cookie] === 'string' ? digest(req.cookies[cookie]) : '';
 const actors = {
   doctor: { role: 'doctor', name: 'Dr. Sarah Chen', patient: null },
   patient: { role: 'patient', name: 'Olivia Bennett', patient: 'AH-1042' },
@@ -30,25 +33,27 @@ export function createApp(db: Pool, settings: Settings) {
   app.use(helmet(), cookieParser(), express.json({ limit: '16kb' }));
   app.use((req, res, next) => {
     res.set('Cache-Control', 'no-store');
-    if (req.method !== 'GET' && (!req.is('application/json') || req.get('X-AIHealth') !== 'web')) {
+    if (
+      !['GET', 'HEAD'].includes(req.method) &&
+      (!req.is('application/json') || req.get('X-AIHealth') !== 'web')
+    ) {
       res.sendStatus(403);
       return;
     }
     next();
   });
   app.get('/api/session', async (req, res) => {
-    const actor = await identify(req.cookies[cookie]);
+    const actor = await identify(req);
     res.json({
       user: actor ? actors[actor] : null,
       demo: settings.demo,
       hospital: !!settings.medplum,
     });
   });
-  async function identify(token?: string) {
-    if (typeof token !== 'string') return null;
+  async function identify(req: Request) {
     const { rows } = await db.query(
       'SELECT actor FROM sessions WHERE digest=$1 AND expires>now()',
-      [digest(token)],
+      [session(req)],
     );
     const actor = rows.length ? roles.parse(rows[0].actor) : null;
     return settings.medplum && actor !== 'doctor' ? null : actor;
@@ -67,9 +72,7 @@ export function createApp(db: Pool, settings: Settings) {
       return;
     }
     const token = randomBytes(32).toString('hex');
-    await db.query('DELETE FROM sessions WHERE expires<=now() OR digest=$1', [
-      digest(req.cookies[cookie] || ''),
-    ]);
+    await db.query('DELETE FROM sessions WHERE expires<=now() OR digest=$1', [session(req)]);
     await db.query("INSERT INTO sessions VALUES($1,$2,now()+interval '30 minutes')", [
       digest(token),
       actor,
@@ -83,11 +86,11 @@ export function createApp(db: Pool, settings: Settings) {
     res.json({ user: actors[actor], demo: settings.demo, hospital: !!settings.medplum });
   });
   app.post('/api/logout', async (req, res) => {
-    await db.query('DELETE FROM sessions WHERE digest=$1', [digest(req.cookies[cookie] || '')]);
+    await db.query('DELETE FROM sessions WHERE digest=$1', [session(req)]);
     res.clearCookie(cookie).sendStatus(204);
   });
   app.use('/api', async (req, res, next) => {
-    const actor = await identify(req.cookies[cookie]);
+    const actor = await identify(req);
     if (!actor) {
       res.sendStatus(401);
       return;
@@ -264,17 +267,16 @@ export function createApp(db: Pool, settings: Settings) {
     );
   });
   const errors: ErrorRequestHandler = (err, req, res, next) => {
-    if (err instanceof ZodError || err.status === 400) {
-      res.sendStatus(400);
-      return;
-    }
-    if ([404, 409, 502].includes(err.status)) return void res.sendStatus(err.status);
-    if (err.code === '23505' || err.code === '23P01') {
-      res.sendStatus(409);
-      return;
-    }
-    console.error('Request failed', err.code || err.name);
-    res.sendStatus(500);
+    // Body parser and FHIR failures carry a status. The rest are PostgreSQL codes:
+    // number, date or character out of range, then unique and overlap violations.
+    const status =
+      err instanceof ZodError || ['22003', '22007', '22008', '22021'].includes(err.code)
+        ? 400
+        : ['23505', '23P01'].includes(err.code)
+          ? 409
+          : (err.status ?? 500);
+    if (status === 500) console.error('Request failed', err.code || err.name);
+    res.sendStatus(status);
   };
   app.use(errors);
   return app;

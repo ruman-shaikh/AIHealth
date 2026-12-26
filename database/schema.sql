@@ -9,7 +9,10 @@ CREATE TABLE sessions (
 );
 CREATE TABLE visits (
   id serial PRIMARY KEY, patient text REFERENCES patients NOT NULL, scheduled timestamp NOT NULL,
-  reason text NOT NULL, status text NOT NULL CHECK (status IN ('Scheduled','Checked in','Completed','Cancelled'))
+  reason text NOT NULL, status text NOT NULL CHECK (status IN ('Scheduled','Checked in','Completed','Cancelled')),
+  -- A visit holds 30 minutes. This also stops two bookings made at the same moment.
+  CONSTRAINT reserved_slot EXCLUDE USING gist
+    (tsrange(scheduled, scheduled + interval '30 minutes') WITH &&) WHERE (status <> 'Cancelled')
 );
 CREATE TABLE observations (
   patient text REFERENCES patients, taken date, glucose integer NOT NULL,
@@ -18,7 +21,7 @@ CREATE TABLE observations (
 CREATE TABLE tasks (
   id serial PRIMARY KEY, patient text REFERENCES patients NOT NULL, title text NOT NULL,
   due date NOT NULL, priority text NOT NULL CHECK(priority IN ('High','Normal','Low')),
-  completed timestamptz, created timestamptz NOT NULL DEFAULT now()
+  completed timestamptz
 );
 CREATE TABLE events (
   id serial PRIMARY KEY, patient text REFERENCES patients NOT NULL, actor text NOT NULL,
@@ -28,8 +31,3 @@ CREATE INDEX ON events(patient,recorded DESC);
 CREATE INDEX ON visits(scheduled);
 CREATE INDEX ON tasks(due) WHERE completed IS NULL;
 COMMIT;
--- A visit occupies a 30 minute slot. The database rejects any overlapping active visit, so
--- two concurrent bookings cannot double book a clinician.
-ALTER TABLE visits ADD CONSTRAINT reserved_slot
-  EXCLUDE USING gist (tsrange(scheduled, scheduled + interval '30 minutes') WITH &&)
-  WHERE (status <> 'Cancelled');

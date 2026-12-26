@@ -74,6 +74,29 @@ test('a booked visit blocks an overlapping slot but not an adjacent one', async 
     await db.query('DELETE FROM events WHERE summary LIKE $1', ['Appointment booked · Overlap%']);
   }
 });
+test('malformed input is refused without a server error', async () => {
+  const web = { 'X-AIHealth': 'web' };
+  await request(app).head('/api/session').expect(200);
+  await request(app)
+    .post('/api/login')
+    .set({ ...web, Cookie: 'ai_session=j:{"a":1}' })
+    .send({ actor: 'doctor' })
+    .expect(200);
+  await doctor.post('/api/login').set(web).send({ actor: 'doctor' }).expect(200);
+  const task = { patient: 'AH-1042', title: 'Malformed', due: '2026-01-01', priority: 'Low' };
+  const cases: [object, number][] = [
+    [{ title: 'x'.repeat(20000) }, 413],
+    [{ title: 'a\u0000b' }, 400],
+    [{ due: '0000-01-01' }, 400],
+  ];
+  for (const [change, status] of cases)
+    await doctor
+      .post('/api/tasks')
+      .set(web)
+      .send({ ...task, ...change })
+      .expect(status);
+  await doctor.patch('/api/tasks/99999999999').set(web).send({ done: true }).expect(400);
+});
 test('password mode rejects bad credentials and demo-only identities', async () => {
   const secured = createApp(db, {
     demo: false,

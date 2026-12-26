@@ -14,9 +14,9 @@ Public benchmarks   →  calibrate.py  →  aggregate JSON  →  bed simulation
 
 ## Run the hospital workspace
 
-1. Start an isolated, loopback-only Medplum instance using the [upstream Docker guide](https://www.medplum.com/docs/self-hosting/running-full-medplum-stack-in-docker) or [Ubuntu package](https://www.medplum.com/docs/self-hosting/install-on-ubuntu). The integration trial used the [5.3.1 server package](https://apt.medplum.com/debian/pool/stable/m/me/medplum_5.3.1_amd64.deb), Node 24, PostgreSQL 16 and Valkey 8.1.1. Keep its database separate from AIHealth.
+1. Start an isolated Medplum instance, unreachable from other machines, using the [upstream Docker guide](https://www.medplum.com/docs/self-hosting/running-full-medplum-stack-in-docker) or [Ubuntu package](https://www.medplum.com/docs/self-hosting/install-on-ubuntu). The integration trial used the [5.3.1 server package](https://apt.medplum.com/debian/pool/stable/m/me/medplum_5.3.1_amd64.deb), Node 24, PostgreSQL 16 and Valkey 8.1.1. Keep its database separate from AIHealth. The [estate script](../estate) automates steps 1 and 2.
 2. Create an empty synthetic project and a [client application](https://www.medplum.com/docs/auth/client-credentials). Grant the importer transaction, search and create rights for the eight resource types below. The running API needs read and search plus create and update on Task and Appointment. Use separate clients for import and runtime where possible. Keep credentials in the backend shell only.
-3. From the AIHealth root, use a local Python 3 environment and a Java runtime supported by [Synthea](https://github.com/synthetichealth/synthea/releases/tag/v3.3.0). Set the server root, without the FHIR suffix. Adjust the port to match the installation. The commands below use Bash.
+3. From the AIHealth root, use a local Python 3 environment and a Java runtime supported by [Synthea](https://github.com/synthetichealth/synthea/releases/tag/v3.3.0). Set the server root, without the FHIR suffix. Adjust the port to match the installation. Synthea needs a UTF-8 locale, otherwise it drops patients with accented names. The commands below use Bash.
 
 ```bash
 export MEDPLUM_URL=http://127.0.0.1:8103
@@ -27,7 +27,7 @@ export MEDPLUM_CLIENT_ID MEDPLUM_CLIENT_SECRET
 work=$(mktemp -d)
 curl -fL https://github.com/synthetichealth/synthea/releases/download/v3.3.0/synthea-with-dependencies.jar -o "$work/synthea.jar"
 echo "8ba04f7d73abadd5a377e41edf24c5c83935a1cb07c6d982cd5db731ef1cf445  $work/synthea.jar" | sha256sum -c -
-java -Xmx1800m -jar "$work/synthea.jar" -s 4217 -cs 902 -p 80 -r 20221231 -e 20221231 -o false \
+LC_ALL=C.UTF-8 java -Xmx1800m -jar "$work/synthea.jar" -s 4217 -cs 902 -p 80 -r 20221231 -e 20221231 -o false \
   --generate.thread_pool_size=1 --exporter.years_of_history=5 \
   --exporter.fhir.export=true --exporter.fhir.transaction_bundle=true \
   --exporter.csv.export=true --exporter.baseDirectory="$work/cohort" Massachusetts Boston
@@ -86,7 +86,7 @@ The reference run with 90 arrivals per day, 60 ward beds and six ICU beds produc
 
 ## Public data and reproducibility
 
-The checked-in [benchmarks](benchmarks.json) contain aggregate statistics. [Source URLs](sources.json) pin the public files used for computation. To reproduce them, use the Synthea CSV export and a Python environment with pandas. Keep all input files outside the repository. The download option retrieves the public files only. Some CMS snapshot URLs may expire.
+The checked-in [benchmarks](benchmarks.json) are aggregate statistics from public files, whose URLs are listed in [calibrate.py](calibrate.py). To reproduce them, generate the cohort above and keep all input files outside the repository. CMS may retire its snapshot URL.
 
 ```bash
 python3 -m pip install pandas
@@ -94,15 +94,13 @@ python3 examples/hospital/calibrate.py "$work/public" "$work/cohort/csv" --downl
 diff -u examples/hospital/benchmarks.json "$work/benchmarks.json"
 ```
 
-| Source | Application and limits |
+| Source | Use in the simulation |
 | --- | --- |
-| [MIMIC-IV demo 2.2](https://physionet.org/content/mimic-iv-demo/2.2/) | 100 patients and 275 admissions. Median stay 4.853 days. Median nonnegative lab chart-to-storage delay 65 minutes. This interval does not measure collection-to-verification time. |
-| [MIMIC-IV FHIR demo 2.1.0](https://physionet.org/content/mimic-iv-fhir-demo/2.1.0/) | Checked eight files for resource types and subject links. The 107,727 lab observations correspond in count to the relational lab events. Prescription and MedicationRequest counts differ. Do not count the FHIR conversion as another population. |
-| [eICU demo 2.0.1](https://physionet.org/content/eicu-crd-demo/2.0.1/) | 2,520 unit stays across 186 facilities. Median ICU duration 35.333 hours. Critical care has a distinct case mix. |
-| [CDC NHAMCS 2022](https://www.cdc.gov/nchs/data/nhamcs/web_tables/2022-nhamcs-ed-web-tables.pdf) | Table 23 supplies routing probabilities. Of all ED visits, 11.5% were admitted, including 2% to critical care. These constants are transcribed in flow.js. |
-| [CMS DE-SynPUF](https://www.cms.gov/data-research/statistics-trends-and-reports/medicare-claims-synthetic-public-use-files) | 2008–2010 inpatient sample 1 contains 66,773 segments and 66,705 distinct claim IDs. Synthetic billing check only. Synthea supplies each chart's own claims. |
-| [CMS data](https://data.cms.gov/) | CCN 220086 at Beth Israel Deaconess provides a facility benchmark. Hospital directory, 2022 cost reports, 2022 Medicare provider and DRG files, 2025 ED OP-18b and FY 2026 readmission ratios have different periods and denominators. Reported beds are not an available bed count. |
+| [MIMIC-IV demo 2.2](https://physionet.org/content/mimic-iv-demo/2.2/) | Ward stays from 275 admissions. Median 4.853 days. |
+| [eICU demo 2.0.1](https://physionet.org/content/eicu-crd-demo/2.0.1/) | ICU stays from 2,520 unit stays. Median 35.333 hours. |
+| [CDC NHAMCS 2022](https://www.cdc.gov/nchs/data/nhamcs/web_tables/2022-nhamcs-ed-web-tables.pdf) | Table 23. Of all ED visits, 11.5% were admitted, including 2% to critical care. These constants are written in flow.js. |
+| [CMS hospital cost reports 2022](https://data.cms.gov/) | Beds and discharges at Beth Israel Deaconess, shown for scale only. |
 
-PhysioNet demo statistics are derived from the linked MIMIC-IV, MIMIC-IV on FHIR and eICU Collaborative Research Database demo releases under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). See each release for author credits, citation and license terms. The full [MIMIC-IV](https://physionet.org/content/mimiciv/3.1/) and [eICU](https://physionet.org/content/eicu-crd/) datasets require credentialed access and agreements. No patient-level source data is distributed.
+The page also compares median glucose and creatinine between Synthea, MIMIC and eICU in mg/dL. The populations differ in acuity and setting, so the values are not adjusted or used in the simulation.
 
-The lab comparison uses numeric measurements in mg/dL, including repeated measurements, without case-mix adjustment. Median glucose was 81.9 in Synthea, 121 in MIMIC and 122 in eICU. Median creatinine was 1.6, 1.0 and 1.0 respectively. Synthea covers community as well as hospital encounters. These differences motivate further stratified calibration. The simulation fits stay distributions only and leaves the chart values intact.
+The PhysioNet statistics are derived from the MIMIC-IV and eICU Collaborative Research Database demo releases under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). See each release for author credits and citation. No patient-level source data is distributed.

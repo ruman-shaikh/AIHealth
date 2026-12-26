@@ -48,9 +48,7 @@ test(
       await patch('tasks/' + task)
         .send({ done: true })
         .expect(409);
-      // A visit holds a 30 minute slot, so a free start is one whole slot clear of
-      // every active visit that day. Looking only for an unused exact start time
-      // picks a minute that still overlaps a neighbour, which the API rejects.
+      // A free start is at least one slot away from every active visit today.
       const slot = 1800000;
       const booked = (existing as { date: string; time: string; status: string }[])
         .filter((v) => v.date === today && v.status !== 'Cancelled')
@@ -86,7 +84,48 @@ test(
       const after = await workspace();
       assert.ok(after.tasks.find((t: { id: string }) => t.id === task).completed);
       assert.equal(after.visits.find((v: { id: string }) => v.id === visit).status, 'Completed');
-      console.log('Hospital patients', patients.length, 'chart entries', record.events.length);
+
+      // Changes made in Medplum by someone else must not break the workspace or trap open work.
+      const base = process.env.MEDPLUM_URL!;
+      const grant = await fetch(base + '/oauth2/token', {
+        method: 'POST',
+        body: new URLSearchParams({
+          grant_type: 'client_credentials',
+          client_id: process.env.MEDPLUM_CLIENT_ID!,
+          client_secret: process.env.MEDPLUM_CLIENT_SECRET!,
+        }),
+      });
+      const { access_token } = (await grant.json()) as { access_token: string };
+      const edit = async (path: string, change: object) => {
+        const url = base + '/fhir/R4/' + path;
+        const headers = {
+          Authorization: 'Bearer ' + access_token,
+          'Content-Type': 'application/fhir+json',
+        };
+        const resource = (await (await fetch(url, { headers })).json()) as object;
+        const body = JSON.stringify({ ...resource, ...change });
+        assert.ok((await fetch(url, { method: 'PUT', headers, body })).ok);
+      };
+      await edit('Appointment/' + visit, { status: 'noshow' });
+      const missed = (await workspace()).visits.find((v: { id: string }) => v.id === visit);
+      assert.equal(missed.status, 'No show');
+
+      const work = { patient, title: 'Close after death', due: today, priority: 'Low' };
+      const open = (await post('tasks').send(work).expect(200)).body.id;
+      const future = { patient, reason: 'Cancel after death', date: '2099-01-01', time: '10:00' };
+      const upcoming = (await post('visits').send(future).expect(200)).body.id;
+      await edit('Patient/' + patient, { deceasedBoolean: true });
+      try {
+        await post('tasks').send(work).expect(409);
+        await patch('tasks/' + open)
+          .send({ done: true })
+          .expect(204);
+        await patch('visits/' + upcoming)
+          .send({ status: 'Cancelled' })
+          .expect(204);
+      } finally {
+        await edit('Patient/' + patient, { deceasedBoolean: undefined });
+      }
     } finally {
       await db.end();
     }

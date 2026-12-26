@@ -37,20 +37,4 @@ Run the same admission-to-discharge scenario in Bahmni Standard. Admit a patient
 
 [Oracle Health's open sandbox](https://docs.oracle.com/en/industries/health/millennium-platform-apis/mfrap/srv_root_url.html) is read-only. Its public [capability statement](https://fhir-open.cerner.com/r4/ec2458f2-1e24-41c8-b71b-0e701af7583d/metadata) was inspected. [Epic's developer documentation](https://fhir.epic.com/Documentation?docId=fhir) describes sandbox testing and authorization. Neither vendor has been write-tested. Before enabling an adapter, verify the tenant's allowed interactions, SMART scopes, supported status transitions, audit behavior and destination queue. A local FHIR write alone proves none of those.
 
-## A second store, in part
-
-The [vendor estate](../examples/estate) is a partial answer to the test above. It
-runs Medplum and a HAPI FHIR JPA server as independent stores on separate
-databases, with Odoo as the business layer, all from upstream distributions
-rather than from a fork or a mock. Every component was taken past starting: each
-answered the call it exists to answer, and Medplum additionally accepted a
-project, a verified `client_credentials` grant and a 12-patient import.
-
-It does not settle the Bahmni question. Two FHIR servers diverge on search
-parameters, extensions, identifiers and terminology validation, which is real but
-narrower than two unrelated data models. More importantly the estate has no lab
-system: OpenELIS Global installs through Docker Compose, and a native build was
-not attempted. Without it there is no specimen, no result to delay past discharge
-and no duplicate notification, so the admission-to-discharge scenario above
-remains unrun. Nothing has been written to the second server and no record has
-been reconciled across the two.
+The [vendor estate](../examples/estate) starts Medplum beside a second FHIR server and Odoo. It has no lab system, so the scenario above has not been run.

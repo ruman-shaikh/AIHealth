@@ -1,15 +1,20 @@
 """Build aggregate benchmarks. Never export source identifiers or patient rows."""
 import argparse
-import gzip
 import json
+import sys
 from pathlib import Path
 from urllib.request import urlopen
 from shutil import copyfileobj
 
 import pandas as pd
 
-HERE = Path(__file__).parent
-SOURCES = json.loads((HERE / "sources.json").read_text())
+SOURCES = {
+    "cost.csv": "https://data.cms.gov/sites/default/files/2026-10/1be4ec08-6d9d-4e05-b871-c4d74fe81089/CostReport_2022_Final.csv",
+    "admissions.gz": "https://physionet.org/files/mimic-iv-demo/2.2/hosp/admissions.csv.gz",
+    "labevents.gz": "https://physionet.org/files/mimic-iv-demo/2.2/hosp/labevents.csv.gz",
+    "icu.gz": "https://physionet.org/files/eicu-crd-demo/2.0.1/patient.csv.gz",
+    "lab.gz": "https://physionet.org/files/eicu-crd-demo/2.0.1/lab.csv.gz",
+}
 
 
 def download(directory):
@@ -17,7 +22,7 @@ def download(directory):
     for name, url in SOURCES.items():
         target = directory / name
         if not target.exists():
-            print("Fetching", name)
+            print("Fetching", name, file=sys.stderr)
             temp = target.with_suffix(".part")
             with urlopen(url, timeout=120) as src, temp.open("wb") as dst:
                 copyfileobj(src, dst)
@@ -36,16 +41,11 @@ def benchmarks(directory, cohort):
     def read(name):
         return pd.read_csv(directory / (name + ".gz"), low_memory=False)
 
-    def facility(name, key="Facility ID"):
-        data = pd.read_csv(directory / (name + ".csv"), dtype=str, encoding="latin1")
-        return data[data[key] == "220086"]
-
     def duration(end, start):
         return (pd.to_datetime(end) - pd.to_datetime(start)).dt.total_seconds()
 
     admission = read("admissions")
     labs = read("labevents")
-    lag = duration(labs.storetime, labs.charttime) / 60
     icu, results = read("icu"), read("lab")
     generated = pd.read_csv(cohort / "observations.csv")
     summaries = {}
@@ -57,48 +57,14 @@ def benchmarks(directory, cohort):
                                      (results.labmeasurenamesystem == "mg/dL")].labresult),
             "synthea": describe(generated[generated.CODE.isin(codes) &
                                           (generated.UNITS == "mg/dL")].VALUE)}
-    mapping = {}
-    for name in SOURCES:
-        if not name.endswith("ndjson.gz"):
-            continue
-        key = name.split(".")[0]
-        kind = "Encounter" if key.startswith("Encounter") else key.replace("Labevents", "")
-        count = 0
-        with gzip.open(directory / name) as f:
-            for line in f:
-                record = json.loads(line)
-                if record["resourceType"] != kind or (kind != "Patient" and "subject" not in record):
-                    raise ValueError("Unexpected FHIR structure in " + key)
-                count += 1
-        mapping[key] = count
-    counts = {}
-    for name in SOURCES:
-        if name.endswith(".gz") and "ndjson" not in name:
-            counts[name[:-3]] = sum(len(rows) for rows in
-                                    pd.read_csv(directory / name, chunksize=50000, usecols=[0]))
-    claims = pd.read_csv(directory / "syn.zip", dtype=str)
-    costs = facility("cost", "Provider CCN").iloc[0]
-    drg = facility("drg", "Rndrng_Prvdr_CCN")
-    ed = facility("edinfo")
-    hrrp = facility("readmissions")
+    costs = pd.read_csv(directory / "cost.csv", dtype=str, encoding="latin1")
+    hospital = costs[costs["Provider CCN"] == "220086"].iloc[0]  # Beth Israel Deaconess
     return {
-        "source_rows": counts, "mimic_fhir": mapping,
         "mimic_days": describe(duration(admission.dischtime, admission.admittime) / 86400),
-        "chart_to_store_minutes": describe(lag[lag >= 0]),
         "icu_hours": describe(icu.unitdischargeoffset / 60),
-        "icu_facilities": int(icu.hospitalid.nunique()),
         "labs_mg_dl": summaries,
-        "synpuf": {"segments": len(claims), "claims": int(claims.CLM_ID.nunique()),
-                   "beneficiaries": int(claims.DESYNPUF_ID.nunique())},
-        "cms": {
-            "facility": facility("hospital").iloc[0]["Facility Name"],
-            "beds": int(costs["Number of Beds"]),
-            "discharges": int(costs["Total Discharges (V + XVIII + XIX + Unknown)"]),
-            "medicare_discharges": int(facility("medicare", "Rndrng_Prvdr_CCN").iloc[0].Tot_Dschrgs),
-            "drgs": drg.sort_values("Tot_Dschrgs", key=pd.to_numeric, ascending=False)
-                       .head(5)[["DRG_Cd", "DRG_Desc", "Tot_Dschrgs"]].to_dict("records"),
-            "op18b_minutes": int(ed[ed["Measure ID"] == "OP_18b"].iloc[0].Score),
-            "readmission_ratios": dict(zip(hrrp["Measure Name"], hrrp["Excess Readmission Ratio"]))}}
+        "cms": {"beds": int(hospital["Number of Beds"]),
+                "discharges": int(hospital["Total Discharges (V + XVIII + XIX + Unknown)"])}}
 
 
 if __name__ == "__main__":
